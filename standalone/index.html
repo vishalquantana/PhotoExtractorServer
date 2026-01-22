@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Image Extractor</title>
+    <meta name="description" content="Extract images from PDF files directly in your browser. No server required.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs" type="module"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --primary-light: #eef2ff;
+            --bg: #0f172a;
+            --bg-card: #1e293b;
+            --bg-card-hover: #334155;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --success: #22c55e;
+            --error: #ef4444;
+            --radius: 1rem;
+            --shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            background-image:
+                radial-gradient(at 20% 30%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 80% 70%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(34, 197, 94, 0.15);
+            color: var(--success);
+            padding: 0.25rem 0.75rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 1rem;
+        }
+
+        .upload-zone {
+            background: var(--bg-card);
+            border: 2px dashed var(--border);
+            border-radius: var(--radius);
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.05) 0%, rgba(168, 85, 247, 0.05) 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.active {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .upload-zone:hover::before,
+        .upload-zone.active::before {
+            opacity: 1;
+        }
+
+        .upload-icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 1rem;
+            opacity: 0.7;
+        }
+
+        .upload-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-subtext {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .file-info {
+            margin-top: 1rem;
+            padding: 0.75rem 1rem;
+            background: rgba(99, 102, 241, 0.1);
+            border-radius: 0.5rem;
+            display: inline-block;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .file-size {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-left: 0.5rem;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary) 0%, #8b5cf6 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: var(--radius);
+            cursor: pointer;
+            margin-top: 1.5rem;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 40px -10px rgba(99, 102, 241, 0.5);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .progress-container {
+            margin-top: 1.5rem;
+            display: none;
+        }
+
+        .progress-container.active {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), #a855f7);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .progress-text {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--text-muted);
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin: 2rem 0;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            padding: 1.5rem 2rem;
+            border-radius: var(--radius);
+            text-align: center;
+            min-width: 150px;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .image-card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            overflow: hidden;
+            position: relative;
+            aspect-ratio: 1;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .image-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow);
+        }
+
+        .image-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #0f172a;
+            padding: 0.5rem;
+        }
+
+        .image-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 100%);
+            padding: 2rem 1rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .image-card:hover .image-overlay {
+            opacity: 1;
+        }
+
+        .image-info {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .download-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            transition: background 0.2s;
+        }
+
+        .download-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .download-all {
+            text-align: center;
+            margin-top: 2rem;
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error);
+            color: var(--error);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+            text-align: center;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+
+        footer {
+            margin-top: auto;
+            padding-top: 3rem;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>PDF Image Extractor</h1>
+            <p class="subtitle">Extract all images from your PDF files instantly</p>
+            <span class="badge">🔒 100% Client-Side • No Upload Required</span>
+        </header>
+
+        <div class="upload-zone" id="uploadZone">
+            <svg class="upload-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <div class="upload-text">Drop your PDF here</div>
+            <div class="upload-subtext">or click to browse</div>
+            <div id="fileInfo" style="display: none;">
+                <span class="file-name" id="fileName"></span>
+                <span class="file-size" id="fileSize"></span>
+            </div>
+            <input type="file" id="fileInput" accept="application/pdf">
+        </div>
+
+        <div style="text-align: center;">
+            <button class="btn" id="extractBtn" disabled>
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                Extract Images
+            </button>
+        </div>
+
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div class="progress-text" id="progressText">Processing...</div>
+        </div>
+
+        <div id="errorContainer"></div>
+
+        <div class="stats" id="statsContainer" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-value" id="imageCount">0</div>
+                <div class="stat-label">Images Found</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="pageCount">0</div>
+                <div class="stat-label">Pages Processed</div>
+            </div>
+        </div>
+
+        <div class="gallery" id="gallery"></div>
+
+        <div class="download-all" id="downloadAllContainer" style="display: none;">
+            <button class="btn" id="downloadAllBtn">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download All Images
+            </button>
+        </div>
+    </div>
+
+    <footer>
+        <p>Your files never leave your device. All processing happens in the browser.</p>
+    </footer>
+
+    <script type="module">
+        import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs';
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
+
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const extractBtn = document.getElementById('extractBtn');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const errorContainer = document.getElementById('errorContainer');
+        const statsContainer = document.getElementById('statsContainer');
+        const imageCount = document.getElementById('imageCount');
+        const pageCount = document.getElementById('pageCount');
+        const gallery = document.getElementById('gallery');
+        const downloadAllContainer = document.getElementById('downloadAllContainer');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+
+        let currentFile = null;
+        let extractedImages = [];
+
+        // Handle drag and drop
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('active');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('active');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('active');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === 'application/pdf') {
+                handleFile(file);
+            } else {
+                showError('Please drop a valid PDF file.');
+            }
+        });
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            currentFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatBytes(file.size);
+            fileInfo.style.display = 'inline-block';
+            extractBtn.disabled = false;
+            errorContainer.innerHTML = '';
+            gallery.innerHTML = '';
+            statsContainer.style.display = 'none';
+            downloadAllContainer.style.display = 'none';
+            extractedImages = [];
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showError(message) {
+            errorContainer.innerHTML = `<div class="error-message">${message}</div>`;
+        }
+
+        // Convert image data to canvas data URL
+        function imageDataToDataUrl(imgData, width, height) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.createImageData(width, height);
+
+            const data = imgData.data || imgData;
+            const len = data.length;
+
+            if (len === width * height * 4) {
+                // RGBA
+                imageData.data.set(data);
+            } else if (len === width * height * 3) {
+                // RGB -> RGBA
+                for (let i = 0, j = 0; i < len; i += 3, j += 4) {
+                    imageData.data[j] = data[i];
+                    imageData.data[j + 1] = data[i + 1];
+                    imageData.data[j + 2] = data[i + 2];
+                    imageData.data[j + 3] = 255;
+                }
+            } else if (len === width * height) {
+                // Grayscale -> RGBA
+                for (let i = 0, j = 0; i < len; i++, j += 4) {
+                    imageData.data[j] = data[i];
+                    imageData.data[j + 1] = data[i];
+                    imageData.data[j + 2] = data[i];
+                    imageData.data[j + 3] = 255;
+                }
+            } else {
+                return null;
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+            return canvas.toDataURL('image/png');
+        }
+
+        // Render page to image (fallback method)
+        async function renderPageToImage(page, scale = 2) {
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            const ctx = canvas.getContext('2d');
+
+            await page.render({
+                canvasContext: ctx,
+                viewport: viewport
+            }).promise;
+
+            return canvas.toDataURL('image/png');
+        }
+
+        extractBtn.addEventListener('click', async () => {
+            if (!currentFile) return;
+
+            extractBtn.disabled = true;
+            progressContainer.classList.add('active');
+            progressFill.style.width = '0%';
+            progressText.textContent = 'Loading PDF...';
+            errorContainer.innerHTML = '';
+            gallery.innerHTML = '';
+            extractedImages = [];
+
+            try {
+                const arrayBuffer = await currentFile.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const totalPages = pdf.numPages;
+
+                pageCount.textContent = totalPages;
+
+                // Track unique images by their data hash
+                const imageHashes = new Set();
+
+                for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                    const progress = (pageNum / totalPages) * 100;
+                    progressFill.style.width = `${progress}%`;
+                    progressText.textContent = `Processing page ${pageNum} of ${totalPages}...`;
+
+                    const page = await pdf.getPage(pageNum);
+
+                    // Method 1: Try to extract via operatorList
+                    try {
+                        const operatorList = await page.getOperatorList();
+
+                        for (let i = 0; i < operatorList.fnArray.length; i++) {
+                            const fn = operatorList.fnArray[i];
+                            // Check for image operations (paintImageXObject, paintJpegXObject, paintImageMaskXObject)
+                            if (fn === pdfjsLib.OPS.paintImageXObject ||
+                                fn === pdfjsLib.OPS.paintJpegXObject ||
+                                fn === pdfjsLib.OPS.paintImageMaskXObject) {
+
+                                const imgName = operatorList.argsArray[i][0];
+
+                                try {
+                                    // Try to get the image object
+                                    let imgObj = null;
+
+                                    // Check page.objs first
+                                    if (page.objs.has(imgName)) {
+                                        imgObj = await page.objs.get(imgName);
+                                    }
+                                    // Then check commonObjs
+                                    else if (page.commonObjs.has(imgName)) {
+                                        imgObj = await page.commonObjs.get(imgName);
+                                    }
+
+                                    if (imgObj && imgObj.width && imgObj.height) {
+                                        // Skip very small images (likely artifacts)
+                                        if (imgObj.width < 10 || imgObj.height < 10) continue;
+
+                                        let dataUrl = null;
+
+                                        // Handle different image formats
+                                        if (imgObj.bitmap) {
+                                            // ImageBitmap - render to canvas
+                                            const canvas = document.createElement('canvas');
+                                            canvas.width = imgObj.width;
+                                            canvas.height = imgObj.height;
+                                            const ctx = canvas.getContext('2d');
+                                            ctx.drawImage(imgObj.bitmap, 0, 0);
+                                            dataUrl = canvas.toDataURL('image/png');
+                                        } else if (imgObj.data) {
+                                            dataUrl = imageDataToDataUrl(imgObj, imgObj.width, imgObj.height);
+                                        }
+
+                                        if (dataUrl) {
+                                            // Simple hash to avoid duplicates
+                                            const hash = dataUrl.slice(-100);
+                                            if (!imageHashes.has(hash)) {
+                                                imageHashes.add(hash);
+                                                extractedImages.push({
+                                                    dataUrl,
+                                                    page: pageNum,
+                                                    width: imgObj.width,
+                                                    height: imgObj.height
+                                                });
+                                            }
+                                        }
+                                    }
+                                } catch (imgErr) {
+                                    console.warn(`Could not extract image ${imgName}:`, imgErr);
+                                }
+                            }
+                        }
+                    } catch (opErr) {
+                        console.warn(`Could not get operator list for page ${pageNum}:`, opErr);
+                    }
+
+                    // Method 2: If no images found on this page, render the whole page
+                    // This is a fallback that captures everything visible on the page
+                }
+
+                // If still no images found, offer to render pages as images
+                if (extractedImages.length === 0) {
+                    progressText.textContent = 'No embedded images found. Rendering pages...';
+
+                    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+                        const progress = (pageNum / totalPages) * 100;
+                        progressFill.style.width = `${progress}%`;
+                        progressText.textContent = `Rendering page ${pageNum} of ${totalPages}...`;
+
+                        const page = await pdf.getPage(pageNum);
+                        const dataUrl = await renderPageToImage(page, 2);
+
+                        const viewport = page.getViewport({ scale: 2 });
+                        extractedImages.push({
+                            dataUrl,
+                            page: pageNum,
+                            width: Math.round(viewport.width),
+                            height: Math.round(viewport.height),
+                            isPageRender: true
+                        });
+                    }
+                }
+
+                progressFill.style.width = '100%';
+                progressText.textContent = 'Complete!';
+
+                setTimeout(() => {
+                    progressContainer.classList.remove('active');
+                    displayResults();
+                }, 500);
+
+            } catch (err) {
+                console.error(err);
+                showError('Failed to process PDF: ' + err.message);
+                progressContainer.classList.remove('active');
+            } finally {
+                extractBtn.disabled = false;
+            }
+        });
+
+        function displayResults() {
+            const embeddedCount = extractedImages.filter(i => !i.isPageRender).length;
+            const pageRenderCount = extractedImages.filter(i => i.isPageRender).length;
+
+            if (pageRenderCount > 0 && embeddedCount === 0) {
+                imageCount.textContent = `${pageRenderCount} pages`;
+                statsContainer.querySelector('.stat-card:first-child .stat-label').textContent = 'Pages Rendered';
+            } else {
+                imageCount.textContent = extractedImages.length;
+            }
+
+            statsContainer.style.display = 'flex';
+
+            if (extractedImages.length === 0) {
+                gallery.innerHTML = '<div class="empty-state">No images found in this PDF.</div>';
+                return;
+            }
+
+            gallery.innerHTML = '';
+            extractedImages.forEach((img, idx) => {
+                const card = document.createElement('div');
+                card.className = 'image-card';
+                const label = img.isPageRender ? `Page ${img.page} (Full)` : `Page ${img.page}`;
+                card.innerHTML = `
+                    <img src="${img.dataUrl}" alt="Extracted image ${idx + 1}" loading="lazy">
+                    <div class="image-overlay">
+                        <div class="image-info">
+                            ${label}<br>
+                            ${img.width} × ${img.height}
+                        </div>
+                        <button class="download-btn" data-index="${idx}">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            Save
+                        </button>
+                    </div>
+                `;
+                gallery.appendChild(card);
+            });
+
+            // Add click handlers for download buttons
+            document.querySelectorAll('.download-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = parseInt(btn.dataset.index);
+                    downloadImage(extractedImages[idx], idx);
+                });
+            });
+
+            downloadAllContainer.style.display = 'block';
+        }
+
+        function downloadImage(img, index) {
+            const link = document.createElement('a');
+            link.href = img.dataUrl;
+            const prefix = img.isPageRender ? 'page' : 'image';
+            link.download = `${prefix}_${img.page}_${index + 1}.png`;
+            link.click();
+        }
+
+        downloadAllBtn.addEventListener('click', () => {
+            extractedImages.forEach((img, idx) => {
+                setTimeout(() => downloadImage(img, idx), idx * 100);
+            });
+        });
+    </script>
+</body>
+
+</html>
